@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Товар — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<div id="box"><div class="empty">Загрузка…</div></div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+const id = new URLSearchParams(location.search).get('id');
+const box = document.getElementById('box');
+
+(async () => {
+  if (!id) { box.innerHTML = '<div class="empty">Товар не найден. <a href="/">В каталог</a></div>'; return; }
+  await App.loadCart();
+  let p;
+  try { p = await App.api('GET', '/products/' + id); }
+  catch (e) { box.innerHTML = '<div class="empty">' + App.esc(e.message) + '. <a href="/">В каталог</a></div>'; return; }
+  document.title = p.name + ' — Интернет-магазин';
+  box.innerHTML = `<a class="back" href="/">← В каталог</a>
+    <div class="detail">
+      <div class="big-img">${App.icon(p)}</div>
+      <div class="detail-info">
+        <span class="muted">${App.esc(p.category_name)}</span>
+        <h1>${App.esc(p.name)}</h1>
+        ${App.ratingLine(p.rating, p.reviews_count)}
+        <div class="price">${App.money(p.price)}</div>
+        <p>${App.esc(p.description) || '<span class="muted">Описание отсутствует</span>'}</p>
+        <p class="seller"><span class="muted">Продавец:</span> <b>${App.esc(p.seller_name) || 'Магазин'}</b></p>
+        <p class="muted">${p.stock ? 'В наличии: ' + p.stock + ' шт.' : 'Нет в наличии'}</p>
+        <div class="buy" id="buy"><div class="cart-slot" data-cart-for="${p.id}" data-stock="${p.stock}">${App.cartControlHTML(p.id, p.stock)}</div></div>
+        ${App.user?.role === 'admin' ? `<a class="btn secondary small" href="/product-form.html?id=${p.id}">Редактировать</a>` : ''}
+      </div>
+    </div>
+    <section class="reviews">
+      <div class="reviews-head">
+        <h2>Отзывы <span class="muted" id="rev-count"></span></h2>
+        <div id="rev-summary"></div>
+      </div>
+      <div id="rev-list" class="rev-list"></div>
+      <div id="rev-form-box"></div>
+    </section>`;
+  App.bindCart(box);
+  loadReviews();
+})();
+
+function reviewHTML(r) {
+  return `<article class="review">
+    <div class="review-top">
+      <b>${App.esc(r.author)}</b>
+      <span class="stars" title="${r.rating} из 5">${App.stars(r.rating)}</span>
+      <span class="muted">${App.date(r.created_at)}</span>
+    </div>
+    ${r.text ? `<p>${App.esc(r.text)}</p>` : ''}
+  </article>`;
+}
+
+async function loadReviews() {
+  const list = document.getElementById('rev-list');
+  const box = document.getElementById('rev-form-box');
+  if (!list) return;
+  const d = await App.api('GET', `/products/${id}/reviews`).catch(() => ({ items: [], rating: 0, count: 0 }));
+  document.getElementById('rev-count').textContent = d.count ? '(' + d.count + ')' : '';
+  document.getElementById('rev-summary').innerHTML = App.ratingLine(d.rating, d.count);
+  list.innerHTML = d.items.length ? d.items.map(reviewHTML).join('')
+    : '<div class="empty">Отзывов пока нет. Будьте первым.</div>';
+
+  if (!App.token) {
+    box.innerHTML = `<p class="muted">Чтобы оставить отзыв, <a href="/login.html?next=${encodeURIComponent(location.pathname + location.search)}">войдите</a>.</p>`;
+    return;
+  }
+  const mine = d.items.find(r => r.user_id === App.user.id);
+  box.innerHTML = `<form id="rev-form" class="review-form" novalidate>
+    <h3>${mine ? 'Изменить свой отзыв' : 'Оставить отзыв'}</h3>
+    <div class="field"><label>Оценка</label>
+      <select name="rating">${[5,4,3,2,1].map(v => `<option value="${v}" ${mine && mine.rating === v ? 'selected' : ''}>${v} — ${['плохо','так себе','нормально','хорошо','отлично'][v-1]}</option>`).join('')}</select>
+    </div>
+    <div class="field"><label>Отзыв</label><textarea name="text" rows="3" maxlength="1000" placeholder="Что понравилось, а что нет">${mine ? App.esc(mine.text) : ''}</textarea></div>
+    <button class="btn">Отправить</button>
+  </form>`;
+  const f = document.getElementById('rev-form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      await App.api('POST', `/products/${id}/reviews`, { rating: +f.rating.value, text: f.text.value.trim() });
+      App.toast('Спасибо за отзыв');
+      await loadReviews();
+      const p = await App.api('GET', '/products/' + id);
+      document.getElementById('rev-summary').innerHTML = App.ratingLine(p.rating, p.reviews_count);
+    } catch (err) { App.toast(err.message); }
+  });
+}
+
+</script>
+</body>
+</html>

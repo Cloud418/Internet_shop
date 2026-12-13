@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Корзина — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<h1>Корзина</h1>
+<div id="alert" hidden></div>
+<div id="cart"></div>
+<div class="checkout" id="checkout" hidden>
+  <div class="card">
+    <h2 class="card-title">Доставка</h2>
+    <form id="f" class="address-form" novalidate>
+      <div class="grid-2">
+        <div class="field"><label>Индекс</label><input name="postcode" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="101000"></div>
+        <div class="field"><label>Город</label><input name="city" autocomplete="address-level2" placeholder="Москва"></div>
+      </div>
+      <div class="field"><label>Улица</label><input name="street" autocomplete="address-line1" placeholder="ул. Ленина"></div>
+      <div class="grid-2">
+        <div class="field"><label>Дом</label><input name="house" placeholder="1"></div>
+        <div class="field"><label>Квартира <span class="muted">(необязательно)</span></label><input name="flat" inputmode="numeric" placeholder="12"></div>
+      </div>
+      <div class="field"><label>Комментарий курьеру <span class="muted">(необязательно)</span></label><input name="comment" maxlength="200" placeholder="Позвонить за 30 минут"></div>
+      <button class="btn block">Оформить заказ</button>
+    </form>
+  </div>
+  <div class="card summary">
+    <h2 class="card-title">Ваш заказ</h2>
+    <div id="summary-lines"></div>
+    <div class="summary-total"><span>Итого</span><b id="summary-total">0 ₸</b></div>
+    <p class="muted">Оплата при получении. Курьер свяжется с вами после оформления.</p>
+  </div>
+</div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+if (App.requireAuth()) {
+  const alertEl = document.getElementById('alert');
+  let cart = { items: [], total: 0 };
+
+  function renderSummary() {
+    document.getElementById('summary-lines').innerHTML = cart.items.map(i =>
+      `<div class="summary-line"><span>${App.esc(i.name)} × ${i.quantity}</span><b>${App.money(i.subtotal)}</b></div>`).join('');
+    document.getElementById('summary-total').textContent = App.money(cart.total);
+  }
+
+  async function load() {
+    cart = await App.api('GET', '/cart');
+    const box = document.getElementById('cart');
+    document.getElementById('checkout').hidden = !cart.items.length;
+    if (!cart.items.length) {
+      box.innerHTML = '<div class="empty">Корзина пуста. <a href="/">Перейти в каталог</a></div>';
+      App.updateCartCount();
+      return;
+    }
+    box.innerHTML = `<div class="table-wrap"><table>
+      <tr><th>Товар</th><th>Цена</th><th>Кол-во</th><th>Сумма</th><th></th></tr>
+      ${cart.items.map(i => `<tr>
+        <td><a href="/product.html?id=${i.product_id}">${App.esc(i.name)}</a></td>
+        <td>${App.money(i.price)}</td>
+        <td><div class="qty"><button class="qty-btn" data-dec="${i.product_id}" aria-label="Меньше">−</button>
+          <input type="number" min="1" max="${i.stock}" value="${i.quantity}" data-id="${i.product_id}" class="qty-in" aria-label="Количество">
+          <button class="qty-btn" data-inc="${i.product_id}" aria-label="Больше" ${i.quantity >= i.stock ? 'disabled' : ''}>+</button></div></td>
+        <td>${App.money(i.subtotal)}</td>
+        <td><button class="btn danger small" data-del="${i.product_id}">Удалить</button></td></tr>`).join('')}
+      <tr class="total-row"><td colspan="3">Итого</td><td colspan="2">${App.money(cart.total)}</td></tr></table></div>`;
+
+    const setQty = async (pid, qty) => {
+      if (!qty) return;
+      try { await App.api('PUT', '/cart/' + pid, { quantity: qty }); App.showAlert(alertEl, ''); }
+      catch (e) { App.showAlert(alertEl, e.message); }
+      await load();
+    };
+    box.querySelectorAll('.qty-in').forEach(el => el.addEventListener('change', () => setQty(el.dataset.id, parseInt(el.value) || 1)));
+    box.querySelectorAll('[data-inc]').forEach(b => b.addEventListener('click', () => {
+      const el = box.querySelector(`.qty-in[data-id="${b.dataset.inc}"]`); setQty(b.dataset.inc, parseInt(el.value) + 1);
+    }));
+    box.querySelectorAll('[data-dec]').forEach(b => b.addEventListener('click', () => {
+      const el = box.querySelector(`.qty-in[data-id="${b.dataset.dec}"]`); setQty(b.dataset.dec, Math.max(1, parseInt(el.value) - 1));
+    }));
+    box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { await App.api('DELETE', '/cart/' + b.dataset.del); load(); }));
+    renderSummary();
+    App.updateCartCount();
+  }
+
+  function composeAddress(f) {
+    const v = k => f.elements[k].value.trim();
+    let addr = `${v('postcode')}, г. ${v('city')}, ул. ${v('street')}, д. ${v('house')}`;
+    if (v('flat')) addr += `, кв. ${v('flat')}`;
+    if (v('comment')) addr += `. Комментарий: ${v('comment')}`;
+    return addr;
+  }
+
+  const f = document.getElementById('f');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!App.validate(f, {
+      postcode: v => /^\d{6}$/.test(v) ? '' : 'Индекс: 6 цифр',
+      city: v => v.length >= 2 ? '' : 'Укажите город',
+      street: v => v.length >= 3 ? '' : 'Укажите улицу',
+      house: v => v ? '' : 'Укажите дом',
+      flat: () => '',
+      comment: () => '',
+    })) { f.querySelector('.invalid input')?.focus(); return; }
+    try { const o = await App.api('POST', '/orders', { address: composeAddress(f) }); location.href = '/orders.html?new=' + o.id; }
+    catch (err) { App.showAlert(alertEl, err.message); }
+  });
+  load();
+}
+</script>
+</body>
+</html>

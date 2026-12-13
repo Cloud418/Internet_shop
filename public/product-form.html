@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Товар (форма) — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<div class="card form-card wide">
+  <h1 id="title">Новый товар</h1>
+  <div id="alert" hidden></div>
+  <form id="f" novalidate>
+    <div class="field"><label>Название</label><input name="name" maxlength="100"></div>
+    <div class="field"><label>Категория</label><select name="category_id"><option value="">— выберите —</option></select></div>
+    <div class="field"><label>Описание</label><textarea name="description" rows="3"></textarea></div>
+    <div class="field"><label>Цена, ₸</label><input name="price" type="number" min="0" step="0.01"></div>
+    <div class="field"><label>Остаток на складе</label><input name="stock" type="number" min="0" step="1" value="0"></div>
+    <div class="field"><label>Продавец</label><input name="seller_name" maxlength="60" placeholder="Магазин"></div>
+    <div class="field"><label>Ссылка на изображение (необязательно)</label><input name="image_url" placeholder="/images/products/… или https://…"></div>
+    <div class="row-actions"><button class="btn">Сохранить</button><a class="btn secondary" href="/admin.html">Отмена</a></div>
+  </form>
+</div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+if (App.requireAuth(true)) {
+  const id = new URLSearchParams(location.search).get('id');
+  const f = document.getElementById('f'), alertEl = document.getElementById('alert');
+  (async () => {
+    const cats = await App.api('GET', '/categories');
+    f.category_id.insertAdjacentHTML('beforeend', cats.map(c => `<option value="${c.id}">${App.esc(c.name)}</option>`).join(''));
+    if (id) {
+      document.getElementById('title').textContent = 'Редактирование товара';
+      try {
+        const p = await App.api('GET', '/products/' + id);
+        for (const k of ['name', 'category_id', 'description', 'price', 'stock', 'image_url', 'seller_name']) f[k].value = p[k] || '';
+      } catch (e) { App.showAlert(alertEl, e.message); }
+    }
+  })();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!App.validate(f, {
+      name: v => v.length >= 2 ? '' : 'Название: минимум 2 символа',
+      category_id: v => v ? '' : 'Выберите категорию',
+      price: v => v !== '' && Number(v) >= 0 ? '' : 'Цена должна быть числом >= 0',
+      stock: v => Number.isInteger(Number(v)) && Number(v) >= 0 && v !== '' ? '' : 'Остаток: целое число >= 0',
+    })) return;
+    const body = { name: f.name.value, category_id: +f.category_id.value, description: f.description.value,
+                   price: +f.price.value, stock: +f.stock.value, image_url: f.image_url.value, seller_name: f.seller_name.value };
+    try { await App.api(id ? 'PUT' : 'POST', '/products' + (id ? '/' + id : ''), body); location.href = '/admin.html'; }
+    catch (err) { App.showAlert(alertEl, err.message); }
+  });
+}
+</script>
+</body>
+</html>

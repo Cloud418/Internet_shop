@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Профиль — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<h1>Профиль</h1>
+<div id="alert" hidden></div>
+<div id="profile"><div class="empty">Загрузка…</div></div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+if (App.requireAuth()) {
+  const me = App.user;
+  document.getElementById('profile').innerHTML = `
+    <div class="card profile-card">
+      <div class="avatar">${App.esc((me.name || '?').trim().charAt(0).toUpperCase())}</div>
+      <div class="profile-info">
+        <h2>${App.esc(me.name)}</h2>
+        <div class="muted">${App.esc(me.email)}</div>
+        <div class="muted">${me.role === 'admin' ? 'Администратор' : 'Покупатель'}</div>
+      </div>
+      <div class="profile-actions">
+        <a class="btn secondary small" href="/orders.html">Мои заказы</a>
+        <a class="btn secondary small" href="/cart.html">Корзина</a>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <h2 class="section-title">Купленные товары</h2>
+    <div id="bought"></div>`;
+
+  (async () => {
+    let orders = [];
+    try { orders = await App.api('GET', '/orders'); }
+    catch (e) { App.showAlert(document.getElementById('alert'), e.message); return; }
+
+    const bought = [];
+    let spent = 0, orderCount = 0;
+    for (const o of orders) {
+      if (o.status === 'cancelled') continue;
+      orderCount++;
+      spent += o.total;
+      for (const i of o.items) bought.push({ ...i, date: o.created_at, status: o.status });
+    }
+
+    document.getElementById('stats').innerHTML = `
+      <div class="stat"><span class="muted">Заказов</span><b>${orderCount}</b></div>
+      <div class="stat"><span class="muted">Куплено товаров</span><b>${bought.reduce((s, b) => s + b.quantity, 0)}</b></div>
+      <div class="stat"><span class="muted">Потрачено</span><b>${App.money(spent)}</b></div>`;
+
+    if (!bought.length) {
+      document.getElementById('bought').innerHTML = '<div class="empty">Вы ещё ничего не купили. <a href="/">Перейти в каталог</a></div>';
+      return;
+    }
+
+    // Фото товаров: берём по id из каталога
+    const ids = [...new Set(bought.map(b => b.product_id).filter(Boolean))];
+    const products = {};
+    await Promise.all(ids.map(pid => App.api('GET', '/products/' + pid)
+      .then(p => { products[pid] = p; }).catch(() => {})));
+
+    document.getElementById('bought').innerHTML = `<div class="bought-list">${bought.map(b => {
+      const p = products[b.product_id];
+      const img = p ? App.icon(p) : App.icon({ name: b.name, image_url: '' });
+      const href = b.product_id ? `/product.html?id=${b.product_id}` : '#';
+      return `<a class="bought-item" href="${href}">
+        <div class="bought-img">${img}</div>
+        <div class="bought-body">
+          <b>${App.esc(b.name)}</b>
+          <span class="muted">Куплено ${App.date(b.date)}</span>
+          <span class="muted">${b.quantity} шт. · ${App.money(b.price)} за шт.</span>
+          <span class="status ${b.status}">${App.statusName[b.status]}</span>
+        </div>
+      </a>`;
+    }).join('')}</div>`;
+  })();
+}
+</script>
+</body>
+</html>

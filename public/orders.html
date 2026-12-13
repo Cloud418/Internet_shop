@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Заказы — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<h1 id="title">Мои заказы</h1>
+<div id="alert" hidden></div>
+<div id="list"></div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+if (App.requireAuth()) {
+  const isAdmin = App.user.role === 'admin';
+  const STATUSES = ['new', 'paid', 'shipped', 'delivered', 'cancelled'];
+  if (isAdmin) document.getElementById('title').textContent = 'Все заказы';
+  const justCreated = new URLSearchParams(location.search).get('new');
+  if (justCreated) App.showAlert(document.getElementById('alert'), 'Заказ №' + justCreated + ' оформлен. Спасибо за покупку!', 'success');
+  async function load() {
+    const orders = await App.api('GET', '/orders');
+    document.getElementById('list').innerHTML = orders.length ? orders.map(o => `
+      <div class="card order">
+        <div class="order-head">
+          <div><b>Заказ №${o.id}</b> <span class="muted">от ${App.date(o.created_at)}</span>
+            ${isAdmin ? `<div class="muted">${App.esc(o.user_email)}</div>` : ''}</div>
+          <div><span class="status ${o.status}">${App.statusName[o.status]}</span> <b>${App.money(o.total)}</b></div>
+        </div>
+        <div class="muted">Адрес: ${App.esc(o.address)}</div>
+        <ul>${o.items.map(i => `<li>${App.esc(i.name)} × ${i.quantity} — ${App.money(i.price * i.quantity)}</li>`).join('')}</ul>
+        <div class="row-actions">
+          ${isAdmin ? `<select data-status="${o.id}" style="width:auto">${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${App.statusName[s]}</option>`).join('')}</select>
+                       <button class="btn danger small" data-del="${o.id}">Удалить</button>`
+                    : (o.status === 'new' ? `<button class="btn secondary small" data-cancel="${o.id}">Отменить заказ</button>` : '')}
+        </div>
+      </div>`).join('') : '<div class="empty">Заказов пока нет. <a href="/">В каталог</a></div>';
+    const list = document.getElementById('list');
+    const act = async fn => { try { await fn(); } catch (e) { App.toast(e.message); } load(); };
+    list.querySelectorAll('[data-status]').forEach(el => el.addEventListener('change', () => act(() => App.api('PUT', `/orders/${el.dataset.status}/status`, { status: el.value }))));
+    list.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', () => confirm('Отменить заказ?') && act(() => App.api('PUT', `/orders/${b.dataset.cancel}/status`, { status: 'cancelled' }))));
+    list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => confirm('Удалить заказ?') && act(() => App.api('DELETE', '/orders/' + b.dataset.del))));
+  }
+  load();
+}
+</script>
+</body>
+</html>

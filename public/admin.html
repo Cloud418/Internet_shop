@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админ-панель — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<h1>Админ-панель</h1>
+<div class="tabs">
+  <button class="btn secondary" id="tab-products">Товары</button>
+  <button class="btn secondary" id="tab-categories">Категории</button>
+  <a class="btn secondary" href="/orders.html">Заказы</a>
+  <a class="btn secondary" href="/api-docs" target="_blank">API (Swagger)</a>
+</div>
+<div id="products">
+  <p><a class="btn" href="/product-form.html">+ Добавить товар</a></p>
+  <div class="table-wrap"><table id="ptable"></table></div>
+</div>
+<div id="categories" hidden>
+  <form id="cf" class="toolbar inline" novalidate>
+    <input name="name" placeholder="Название новой категории"><button class="btn">Добавить</button>
+  </form>
+  <div id="calert" hidden></div>
+  <div class="table-wrap"><table id="ctable"></table></div>
+</div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+if (App.requireAuth(true)) {
+  const show = t => {
+    document.getElementById('products').hidden = t !== 'products';
+    document.getElementById('categories').hidden = t !== 'categories';
+    document.getElementById('tab-products').classList.toggle('active', t === 'products');
+    document.getElementById('tab-categories').classList.toggle('active', t === 'categories');
+  };
+  document.getElementById('tab-products').onclick = () => show('products');
+  document.getElementById('tab-categories').onclick = () => show('categories');
+  show('products');
+
+  async function loadProducts() {
+    const d = await App.api('GET', '/products?limit=50');
+    document.getElementById('ptable').innerHTML = '<tr><th>ID</th><th>Название</th><th class="hide-sm">Категория</th><th>Цена</th><th>Остаток</th><th></th></tr>' +
+      d.items.map(p => `<tr><td>${p.id}</td><td><a href="/product.html?id=${p.id}">${App.esc(p.name)}</a></td><td class="hide-sm">${App.esc(p.category_name)}</td>
+        <td>${App.money(p.price)}</td><td>${p.stock}</td>
+        <td><div class="row-actions"><a class="btn secondary small" href="/product-form.html?id=${p.id}">Изменить</a>
+        <button class="btn danger small" data-del="${p.id}">Удалить</button></div></td></tr>`).join('');
+    document.querySelectorAll('#ptable [data-del]').forEach(b => b.onclick = async () => {
+      if (!confirm('Удалить товар?')) return;
+      try { await App.api('DELETE', '/products/' + b.dataset.del); } catch (e) { App.toast(e.message); }
+      loadProducts();
+    });
+  }
+  async function loadCategories() {
+    const cats = await App.api('GET', '/categories');
+    document.getElementById('ctable').innerHTML = '<tr><th>ID</th><th>Название</th><th></th></tr>' +
+      cats.map(c => `<tr><td>${c.id}</td><td>${App.esc(c.name)}</td><td><div class="row-actions">
+        <button class="btn secondary small" data-edit="${c.id}" data-name="${App.esc(c.name)}">Переименовать</button>
+        <button class="btn danger small" data-cdel="${c.id}">Удалить</button></div></td></tr>`).join('');
+    const run = async fn => { try { await fn(); App.showAlert(document.getElementById('calert'), ''); } catch (e) { App.showAlert(document.getElementById('calert'), e.message); } loadCategories(); };
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const n = prompt('Новое название', b.dataset.name); if (n) run(() => App.api('PUT', '/categories/' + b.dataset.edit, { name: n })); });
+    document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => confirm('Удалить категорию?') && run(() => App.api('DELETE', '/categories/' + b.dataset.cdel)));
+  }
+  const cf = document.getElementById('cf');
+  cf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = cf.name.value.trim(); const el = document.getElementById('calert');
+    if (name.length < 2) return App.showAlert(el, 'Название: минимум 2 символа');
+    try { await App.api('POST', '/categories', { name }); cf.reset(); App.showAlert(el, ''); } catch (err) { App.showAlert(el, err.message); }
+    loadCategories();
+  });
+  loadProducts(); loadCategories();
+}
+</script>
+</body>
+</html>

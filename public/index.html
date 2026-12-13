@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<h1>Каталог товаров</h1>
+<div class="toolbar">
+  <input id="q" type="search" placeholder="Поиск по названию…">
+  <select id="category"><option value="">Все категории</option></select>
+  <select id="sort">
+    <option value="">Сначала новые</option>
+    <option value="price_asc">Цена ↑</option>
+    <option value="price_desc">Цена ↓</option>
+    <option value="name">По названию</option>
+  </select>
+</div>
+<div id="list" class="grid"></div>
+<div class="pager" id="pager"></div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+let page = 1;
+async function load() {
+  const p = new URLSearchParams({ page, limit: 8 });
+  for (const id of ['q','category','sort']) { const v = document.getElementById(id).value; if (v) p.set(id, v); }
+  const data = await App.api('GET', '/products?' + p);
+  const list = document.getElementById('list');
+  list.innerHTML = data.items.length ? data.items.map(x => `
+    <div class="card product">
+      <a href="/product.html?id=${x.id}" class="img">${App.icon(x)}</a>
+      <div class="body">
+        <span class="muted">${App.esc(x.category_name)}</span>
+        <h3><a href="/product.html?id=${x.id}">${App.esc(x.name)}</a></h3>
+        ${App.ratingLine(x.rating, x.reviews_count)}
+        <div class="price">${App.money(x.price)}</div>
+        <div class="cart-slot" data-cart-for="${x.id}" data-stock="${x.stock}">${App.cartControlHTML(x.id, x.stock)}</div>
+      </div>
+    </div>`).join('') : '<div class="empty" style="grid-column:1/-1">Ничего не найдено</div>';
+  const pg = document.getElementById('pager');
+  pg.innerHTML = data.pages > 1 ? `<button class="btn secondary small" ${page<=1?'disabled':''} id="prev">←</button><span>${data.page} / ${data.pages}</span><button class="btn secondary small" ${page>=data.pages?'disabled':''} id="next">→</button>` : '';
+  document.getElementById('prev')?.addEventListener('click', () => { page--; load(); });
+  document.getElementById('next')?.addEventListener('click', () => { page++; load(); });
+}
+(async () => {
+  await App.loadCart();
+  const cats = await App.api('GET', '/categories');
+  document.getElementById('category').insertAdjacentHTML('beforeend', cats.map(c => `<option value="${c.id}">${App.esc(c.name)}</option>`).join(''));
+  let timer; document.getElementById('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; load(); }, 300); });
+  for (const id of ['category','sort']) document.getElementById(id).addEventListener('change', () => { page = 1; load(); });
+  App.bindCart(document.getElementById('list'));
+  load();
+})();
+
+</script>
+</body>
+</html>

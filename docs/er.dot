@@ -1,0 +1,63 @@
+digraph ER {
+  rankdir=LR; nodesep=0.5; ranksep=0.9; bgcolor="white";
+  node [shape=plain fontname="DejaVu Sans" fontsize=11];
+  edge [fontname="DejaVu Sans" fontsize=10 color="#4f46e5" arrowhead=crow arrowtail=none dir=both arrowtail=tee];
+
+  users [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#4f46e5"><FONT COLOR="white"><B>users</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT">name</TD></TR>
+    <TR><TD ALIGN="LEFT">email (UNIQUE)</TD></TR>
+    <TR><TD ALIGN="LEFT">password_hash</TD></TR>
+    <TR><TD ALIGN="LEFT">role (user | admin)</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD></TR></TABLE>>];
+
+  categories [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#4f46e5"><FONT COLOR="white"><B>categories</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT">name (UNIQUE)</TD></TR></TABLE>>];
+
+  products [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#4f46e5"><FONT COLOR="white"><B>products</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="cat"><B>FK</B> category_id</TD></TR>
+    <TR><TD ALIGN="LEFT">name</TD></TR>
+    <TR><TD ALIGN="LEFT">description</TD></TR>
+    <TR><TD ALIGN="LEFT">price</TD></TR>
+    <TR><TD ALIGN="LEFT">stock</TD></TR>
+    <TR><TD ALIGN="LEFT">image_url</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD></TR></TABLE>>];
+
+  cart_items [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>cart_items</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="u"><B>FK</B> user_id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="p"><B>FK</B> product_id</TD></TR>
+    <TR><TD ALIGN="LEFT">quantity</TD></TR>
+    <TR><TD ALIGN="LEFT">UNIQUE(user_id, product_id)</TD></TR></TABLE>>];
+
+  orders [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>orders</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="u"><B>FK</B> user_id</TD></TR>
+    <TR><TD ALIGN="LEFT">status</TD></TR>
+    <TR><TD ALIGN="LEFT">total</TD></TR>
+    <TR><TD ALIGN="LEFT">address</TD></TR>
+    <TR><TD ALIGN="LEFT">created_at</TD></TR></TABLE>>];
+
+  order_items [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+    <TR><TD BGCOLOR="#0f766e"><FONT COLOR="white"><B>order_items</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>PK</B> id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="o"><B>FK</B> order_id</TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="p"><B>FK</B> product_id</TD></TR>
+    <TR><TD ALIGN="LEFT">name (снимок)</TD></TR>
+    <TR><TD ALIGN="LEFT">price (снимок)</TD></TR>
+    <TR><TD ALIGN="LEFT">quantity</TD></TR></TABLE>>];
+
+  categories:id -> products:cat [label="1 : N"];
+  users:id -> cart_items:u [label="1 : N"];
+  products:id -> cart_items:p [label="1 : N"];
+  users:id -> orders:u [label="1 : N"];
+  orders:id -> order_items:o [label="1 : N"];
+  products:id -> order_items:p [label="1 : N"];
+}

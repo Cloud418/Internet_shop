@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Регистрация — Интернет-магазин</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header></header>
+<main class="container">
+<div class="card form-card">
+  <h1>Регистрация</h1>
+  <div id="alert" hidden></div>
+  <form id="f" novalidate>
+    <div class="field"><label>Имя</label><input name="name" autocomplete="name"></div>
+    <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email"></div>
+    <div class="field"><label>Пароль (мин. 6 символов)</label><input name="password" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Повторите пароль</label><input name="password2" type="password" autocomplete="new-password"></div>
+    <button class="btn" style="width:100%">Создать аккаунт</button>
+  </form>
+  <p class="muted">Уже есть аккаунт? <a href="/login.html">Войти</a></p>
+</div>
+</main>
+<footer>© 2026 Магазин · Node.js + Express + SQLite</footer>
+<script src="/js/app.js"></script>
+<script>
+
+const f = document.getElementById('f'), alertEl = document.getElementById('alert');
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!App.validate(f, {
+    name: v => v.length >= 2 ? '' : 'Минимум 2 символа',
+    email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Введите корректный email',
+    password: v => v.length >= 6 ? '' : 'Минимум 6 символов',
+    password2: v => v === f.password.value.trim() ? '' : 'Пароли не совпадают',
+  })) return;
+  try {
+    App.setAuth(await App.api('POST', '/auth/register', { name: f.name.value, email: f.email.value, password: f.password.value }));
+    location.href = '/';
+  } catch (err) { App.showAlert(alertEl, err.message); }
+});
+
+</script>
+</body>
+</html>
